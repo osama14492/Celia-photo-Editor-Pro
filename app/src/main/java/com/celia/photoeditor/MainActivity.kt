@@ -1,0 +1,217 @@
+package com.celia.photoeditor
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { CeliaEditor() }
+    }
+}
+
+@Composable
+private fun CeliaEditor() {
+    val context = LocalContext.current
+    var project by remember { mutableStateOf<EditorProject?>(null) }
+    var source by remember { mutableStateOf<Bitmap?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var showProjects by remember { mutableStateOf(false) }
+    var isArabic by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var savedProjects by remember { mutableStateOf(emptyList<EditorProject>()) }
+    val scope = rememberCoroutineScope()
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            busy = true
+            val id = java.util.UUID.randomUUID().toString()
+            scope.launch {
+                val fileName = withContext(Dispatchers.IO) { ProjectStore.importImage(context, uri, id) }
+                val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, fileName) }
+                project = EditorProject(id = id, name = "Celia Project", imageFile = fileName)
+                source = bmp
+                selected = null
+                busy = false
+            }
+        }
+    }
+    val p = project
+    val base = source
+    val accent = Color(0xFF20C7C1)
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = Color(0xFF090D10), surface = Color(0xFF151B20))) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF090D10)).padding(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text("PHOTO EDITOR PRO  •  V1.5", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                }
+                TextButton(onClick = { isArabic = !isArabic }) { Text(if (isArabic) "EN" else "عربي") }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (isArabic) "اختيار صورة" else "Open image") }
+                OutlinedButton(onClick = { showProjects = true }) { Text(if (isArabic) "مشاريعي" else "My projects") }
+                OutlinedButton(enabled = p != null, onClick = {
+                    if (p != null) {
+                        val updated = p.copy(updatedAt = System.currentTimeMillis())
+                        ProjectStore.save(context, updated)
+                        project = updated
+                        Toast.makeText(context, if (isArabic) "تم حفظ المشروع" else "Project saved", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(if (isArabic) "حفظ" else "Save") }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (showProjects) {
+                Text(if (isArabic) "المشاريع المحفوظة" else "Saved projects", color = Color.White, fontWeight = FontWeight.Bold)
+                LaunchedEffect(showProjects) { if (showProjects) savedProjects = withContext(Dispatchers.IO) { ProjectStore.list(context) } }
+                LazyColumn(Modifier.weight(1f)) {
+                    items(savedProjects, key = { it.id }) { saved ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF182127)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clickable {
+                                busy = true
+                                scope.launch {
+                                    val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, saved.imageFile) }
+                                    project = saved; source = bmp; selected = null; showProjects = false; busy = false
+                                }
+                            }.padding(5.dp)) {
+                                Text(saved.name, color = Color.White)
+                                Text("${saved.layers.size} layers", color = accent, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = {
+                                ProjectStore.delete(context, saved)
+                                savedProjects = savedProjects.filterNot { it.id == saved.id }
+                            }) { Text(if (isArabic) "حذف" else "Delete", color = Color(0xFFFF7777)) }
+                        }
+                    }
+                }
+                TextButton(onClick = { showProjects = false }) { Text(if (isArabic) "رجوع للمحرر" else "Back to editor") }
+            } else {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
+                    if (base != null && p != null) {
+                        Image(base.asImageBitmap(), null, Modifier.fillMaxWidth().padding(8.dp))
+                        p.layers.filter { it.visible }.forEach { layer ->
+                            Text(layer.content, modifier = Modifier.align(Alignment.TopStart)
+                                .offset(x = (layer.x * 260).dp, y = (layer.y * 360).dp)
+                                .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale)
+                                .clickable { selected = layer.id },
+                                color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Text(if (isArabic) "ابدأ باختيار صورة من هاتفك" else "Choose a photo to start", color = Color.LightGray, textAlign = TextAlign.Center)
+                    }
+                    if (busy) CircularProgressIndicator(color = accent)
+                }
+                if (p != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            if (!CeliaAiService.isConfigured()) {
+                                Toast.makeText(context, if (isArabic) "خدمة CELIA AI تحتاج إعداد خادم آمن أولاً" else "Configure the secure CELIA AI server first", Toast.LENGTH_LONG).show()
+                            } else {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val result = CeliaAiService.removeBackground(context, base!!)
+                                        val newFile = withContext(Dispatchers.IO) { ProjectStore.storeBitmap(context, result, "${p.id}-ai-${System.currentTimeMillis()}.png") }
+                                        source = result
+                                        project = p.copy(imageFile = newFile, updatedAt = System.currentTimeMillis())
+                                        Toast.makeText(context, if (isArabic) "اكتملت إزالة الخلفية" else "Background removed", Toast.LENGTH_LONG).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, e.message ?: "AI request failed", Toast.LENGTH_LONG).show()
+                                    } finally { busy = false }
+                                }
+                            }
+                        }) { Text(if (isArabic) "إزالة الخلفية AI" else "AI Background") }
+                        Button(onClick = { val layer = EditorLayer(kind = LayerKind.TEXT, content = if (isArabic) "اكتب هنا" else "Your text"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ نص" else "+ Text") }
+                        Button(onClick = { val layer = EditorLayer(kind = LayerKind.STICKER, content = "✨"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ ملصق" else "+ Sticker") }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val rendered = LayerRenderer.render(p, base!!)
+                                ProjectStore.export(context, p, rendered)
+                            }.onSuccess { fileName ->
+                                Toast.makeText(context, if (isArabic) "تم حفظ الصورة في Pictures/CeliaPhotoEditorPro" else "Saved to Pictures/CeliaPhotoEditorPro", Toast.LENGTH_LONG).show()
+                            }.onFailure { error ->
+                                Toast.makeText(context, error.message ?: "Export failed", Toast.LENGTH_LONG).show()
+                            }
+                        }) { Text(if (isArabic) "تصدير" else "Export") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (isArabic) "الطبقات — اضغط لاختيار طبقة" else "Layers — tap to select", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                    LazyColumn(Modifier.heightIn(max = 145.dp)) {
+                        items(p.layers.reversed(), key = { it.id }) { layer ->
+                            val active = selected == layer.id
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0xFF203A3B) else Color(0xFF182127))
+                                .clickable { selected = layer.id }.padding(horizontal = 8.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(layer.content, color = Color.White, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { project = p.copy(layers = p.layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it }) }) { Text(if (layer.visible) "◉" else "○") }
+                                TextButton(onClick = { project = p.copy(layers = p.layers.filterNot { it.id == layer.id }); if (selected == layer.id) selected = null }) { Text("✕", color = Color(0xFFFF7777)) }
+                            }
+                        }
+                    }
+                    val activeLayer = p.layers.firstOrNull { it.id == selected }
+                    if (activeLayer != null) {
+                        if (activeLayer.kind == LayerKind.TEXT) {
+                            OutlinedTextField(
+                                value = activeLayer.content,
+                                onValueChange = { value -> project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(content = value) else it }) },
+                                label = { Text(if (isArabic) "محتوى النص" else "Text content") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                        }
+                        Text(if (isArabic) "حجم الطبقة" else "Layer size", color = Color.White)
+                        Slider(value = activeLayer.scale.coerceIn(.5f, 3f), onValueChange = { v -> project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(scale = v) else it }) }, valueRange = .5f..3f)
+                        Text(if (isArabic) "الموضع الأفقي" else "Horizontal position", color = Color.White)
+                        Slider(value = activeLayer.x.coerceIn(0f, 1f), onValueChange = { v -> project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(x = v) else it }) })
+                        Text(if (isArabic) "الموضع الرأسي" else "Vertical position", color = Color.White)
+                        Slider(value = activeLayer.y.coerceIn(0f, 1f), onValueChange = { v -> project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(y = v) else it }) })
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(rotation = it.rotation - 15f) else it }) }) { Text("↶ 15°") }
+                            OutlinedButton(onClick = { project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(rotation = it.rotation + 15f) else it }) }) { Text("↷ 15°") }
+                            OutlinedButton(onClick = {
+                                val idx = p.layers.indexOfFirst { it.id == activeLayer.id }
+                                if (idx > 0) { val list = p.layers.toMutableList(); val item = list.removeAt(idx); list.add(idx - 1, item); project = p.copy(layers = list) }
+                            }) { Text(if (isArabic) "للأمام ↑" else "Forward ↑") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

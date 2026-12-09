@@ -1,0 +1,79 @@
+name: Build CELIA PHOTO EDITOR PRO
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Run unit tests and build debug APK
+        env:
+          CELIA_AI_REMOVE_BG_URL: ${{ secrets.CELIA_AI_REMOVE_BG_URL }}
+        run: |
+          gradle --no-daemon testDebugUnitTest assembleDebug -PCELIA_AI_REMOVE_BG_URL="$CELIA_AI_REMOVE_BG_URL"
+      - name: Verify debug APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CELIA-DEBUG-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Check whether release signing is configured
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.CELIA_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.CELIA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CELIA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CELIA_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/celia-release.jks"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are not configured; debug APK will still be built."
+          fi
+      - name: Build signed release APK
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          STORE_FILE: ${{ runner.temp }}/celia-release.jks
+          STORE_PASSWORD: ${{ secrets.CELIA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CELIA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CELIA_KEY_PASSWORD }}
+          CELIA_AI_REMOVE_BG_URL: ${{ secrets.CELIA_AI_REMOVE_BG_URL }}
+        run: |
+          gradle --no-daemon assembleRelease -PCELIA_AI_REMOVE_BG_URL="$CELIA_AI_REMOVE_BG_URL" \
+            -Pandroid.injected.signing.store.file="$STORE_FILE" \
+            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+      - name: Verify and upload signed release APK
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+      - name: Upload signed release APK
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CELIA-SIGNED-RELEASE-APK
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
