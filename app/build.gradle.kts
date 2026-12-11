@@ -13,9 +13,9 @@ android {
         applicationId = "com.celia.photoeditor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.9.0"
-        buildConfigField("String", "CELIA_AI_REMOVE_BG_URL", "\"${celiaAiUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        versionCode = 20
+        versionName = "1.9.1"
+        buildConfigField("String", "CELIA_AI_REMOVE_BG_URL", "\"\${celiaAiUrl.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\"")}\"")
     }
     buildFeatures {
         compose = true
