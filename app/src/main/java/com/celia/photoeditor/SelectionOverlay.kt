@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,12 +26,17 @@ fun SelectionOverlay(
     imageHeight: Int,
     enabled: Boolean,
     onMaskReady: (Bitmap?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    clearSignal: Int = 0
 ) {
-    val points = remember(imageWidth, imageHeight) { mutableStateListOf<Offset>() }
+    val strokes = remember(imageWidth, imageHeight) { mutableStateListOf<MutableList<Offset>>() }
+    LaunchedEffect(clearSignal) {
+        strokes.clear()
+        onMaskReady(null)
+    }
 
     Canvas(
-        modifier.fillMaxSize().pointerInput(enabled, imageWidth, imageHeight) {
+        modifier.fillMaxSize().pointerInput(enabled, imageWidth, imageHeight, clearSignal) {
             if (!enabled) return@pointerInput
             fun toImagePoint(point: Offset): Offset {
                 val scale = min(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
@@ -45,16 +51,14 @@ fun SelectionOverlay(
             }
             detectDragGestures(
                 onDragStart = { start ->
-                    points.clear()
-                    points.add(toImagePoint(start))
-                    onMaskReady(null)
+                    strokes.add(mutableListOf(toImagePoint(start)))
                 },
                 onDrag = { change, _ ->
-                    points.add(toImagePoint(change.position))
+                    strokes.lastOrNull()?.add(toImagePoint(change.position))
                     change.consume()
                 },
                 onDragEnd = {
-                    if (points.isNotEmpty()) {
+                    if (strokes.isNotEmpty()) {
                         val mask = Bitmap.createBitmap(imageWidth, imageHeight, Bitmap.Config.ARGB_8888)
                         val canvas = AndroidCanvas(mask)
                         canvas.drawColor(AndroidColor.BLACK)
@@ -65,18 +69,21 @@ fun SelectionOverlay(
                             strokeJoin = AndroidPaint.Join.ROUND
                             strokeWidth = min(imageWidth, imageHeight) * 0.055f
                         }
-                        if (points.size == 1) {
-                            paint.style = AndroidPaint.Style.FILL
-                            val p = points.first()
-                            canvas.drawCircle(p.x * imageWidth, p.y * imageHeight, paint.strokeWidth / 2f, paint)
-                        } else {
-                            val path = android.graphics.Path()
-                            points.forEachIndexed { index, point ->
-                                val x = point.x * imageWidth
-                                val y = point.y * imageHeight
-                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        strokes.forEach { points ->
+                            if (points.size == 1) {
+                                paint.style = AndroidPaint.Style.FILL
+                                val p = points.first()
+                                canvas.drawCircle(p.x * imageWidth, p.y * imageHeight, paint.strokeWidth / 2f, paint)
+                                paint.style = AndroidPaint.Style.STROKE
+                            } else if (points.size > 1) {
+                                val path = android.graphics.Path()
+                                points.forEachIndexed { index, point ->
+                                    val x = point.x * imageWidth
+                                    val y = point.y * imageHeight
+                                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                canvas.drawPath(path, paint)
                             }
-                            canvas.drawPath(path, paint)
                         }
                         onMaskReady(mask)
                     }
@@ -84,22 +91,26 @@ fun SelectionOverlay(
             )
         }
     ) {
-        if (enabled && points.isNotEmpty()) {
+        if (enabled && strokes.isNotEmpty()) {
             val scale = min(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
             val shownWidth = imageWidth * scale
             val shownHeight = imageHeight * scale
             val left = (size.width - shownWidth) / 2f
             val top = (size.height - shownHeight) / 2f
-            val path = Path()
-            points.forEachIndexed { index, point ->
-                val x = left + point.x * shownWidth
-                val y = top + point.y * shownHeight
-                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Color(0xFFFFD54F), style = Stroke(width = min(shownWidth, shownHeight) * 0.055f, cap = StrokeCap.Round))
-            points.forEach { point ->
-                drawCircle(Color(0x55FFD54F), radius = min(shownWidth, shownHeight) * 0.0275f,
-                    center = Offset(left + point.x * shownWidth, top + point.y * shownHeight))
+            strokes.forEach { points ->
+                if (points.isNotEmpty()) {
+                    val path = Path()
+                    points.forEachIndexed { index, point ->
+                        val x = left + point.x * shownWidth
+                        val y = top + point.y * shownHeight
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(path, Color(0xFFFFD54F), style = Stroke(width = min(shownWidth, shownHeight) * 0.055f, cap = StrokeCap.Round))
+                    points.forEach { point ->
+                        drawCircle(Color(0x55FFD54F), radius = min(shownWidth, shownHeight) * 0.0275f,
+                            center = Offset(left + point.x * shownWidth, top + point.y * shownHeight))
+                    }
+                }
             }
         }
     }
