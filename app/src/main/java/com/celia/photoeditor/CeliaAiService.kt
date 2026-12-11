@@ -23,11 +23,18 @@ import java.util.concurrent.TimeUnit
 object CeliaAiService {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
         .build()
 
     fun isConfigured(): Boolean = BuildConfig.CELIA_AI_REMOVE_BG_URL.isNotBlank()
+
+    private fun httpError(response: okhttp3.Response, operation: String): Nothing {
+        val detail = response.body?.string()?.take(700).orEmpty()
+        val ray = response.header("cf-ray")?.let { " (CF-Ray: $it)" }.orEmpty()
+        val message = detail.ifBlank { response.message.ifBlank { "No server details returned" } }
+        error("$operation HTTP ${response.code}$ray: $message")
+    }
 
     suspend fun removeBackground(context: Context, input: Bitmap): Bitmap = withContext(Dispatchers.IO) {
         val endpoint = BuildConfig.CELIA_AI_REMOVE_BG_URL.trim()
@@ -44,7 +51,7 @@ object CeliaAiService {
                 .build()
             val request = Request.Builder().url(endpoint).post(body).build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("خدمة AI أعادت خطأ HTTP ${response.code}")
+                if (!response.isSuccessful) httpError(response, "خدمة CELIA AI أعادت")
                 val bytes = response.body?.bytes() ?: error("استجابة AI فارغة")
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("الخادم لم يُرجع صورة PNG/JPEG صالحة")
             }
@@ -52,6 +59,7 @@ object CeliaAiService {
             upload.delete()
         }
     }
+
     suspend fun editSelectedArea(context: Context, input: Bitmap, mask: Bitmap, prompt: String): Bitmap = withContext(Dispatchers.IO) {
         require(prompt.isNotBlank()) { "اكتب وصف التعديل أولاً." }
         require(mask.width == input.width && mask.height == input.height) { "مقاس التحديد لا يطابق الصورة." }
@@ -73,10 +81,7 @@ object CeliaAiService {
                 .build()
             val request = Request.Builder().url("$base/edit-image").post(body).build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    val detail = response.body?.string()?.take(240).orEmpty()
-                    error("خدمة CELIA AI أعادت HTTP ${response.code}: ${detail.ifBlank { "تعذر تنفيذ التعديل" }}")
-                }
+                if (!response.isSuccessful) httpError(response, "خدمة CELIA AI أعادت")
                 val bytes = response.body?.bytes() ?: error("استجابة AI فارغة")
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     ?: error("الخادم لم يُرجع صورة صالحة")
@@ -86,5 +91,4 @@ object CeliaAiService {
             maskFile.delete()
         }
     }
-
 }
