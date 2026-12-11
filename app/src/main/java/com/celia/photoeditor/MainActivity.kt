@@ -200,7 +200,7 @@ private fun CeliaEditor() {
                                 Text(layer.content, modifier = Modifier.align(Alignment.Center)
                                     .offset(x = ((layer.x - .5f) * displayWidth.value).dp, y = ((layer.y - .5f) * displayHeight.value).dp)
                                     .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale)
-                                    .clickable { selected = layer.id },
+                                    .clickable(enabled = !selectionMode) { selected = layer.id },
                                     color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -494,6 +494,9 @@ private fun CeliaEditor() {
                                 scope.launch {
                                     try {
                                         val edited = CeliaAiService.editSelectedArea(context, currentImage, currentMask, editPrompt)
+                                        if (project?.id != p.id || source !== currentImage) {
+                                            error("تم تغيير الصورة أو المشروع أثناء المعالجة. أعد المحاولة على الصورة الحالية.")
+                                        }
                                         pendingAiEdit = edited
                                         Toast.makeText(context, if (isArabic) "النتيجة جاهزة للمراجعة" else "Edit is ready to preview", Toast.LENGTH_LONG).show()
                                     } catch (e: Exception) {
