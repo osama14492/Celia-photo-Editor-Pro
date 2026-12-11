@@ -73,6 +73,9 @@ private fun CeliaEditor() {
     var showProjects by remember { mutableStateOf(false) }
     var isArabic by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectionMask by remember { mutableStateOf<Bitmap?>(null) }
+    var editPrompt by remember { mutableStateOf("") }
     var savedProjects by remember { mutableStateOf(emptyList<EditorProject>()) }
     val scope = rememberCoroutineScope()
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -108,7 +111,7 @@ private fun CeliaEditor() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("PHOTO EDITOR PRO  •  V1.6", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                    Text("PHOTO EDITOR PRO  •  V1.8", color = Color(0xFFD9B86C), fontSize = 10.sp)
                 }
                 TextButton(onClick = { isArabic = !isArabic }) { Text(if (isArabic) "EN" else "عربي") }
             }
@@ -153,7 +156,8 @@ private fun CeliaEditor() {
             } else {
                 Box(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
-                        Image(base.asImageBitmap(), null, Modifier.fillMaxWidth().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
+                        Image(base.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
+                        SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize().padding(8.dp))
                         p.layers.filter { it.visible }.forEach { layer ->
                             Text(layer.content, modifier = Modifier.align(Alignment.TopStart)
                                 .offset(x = (layer.x * 260).dp, y = (layer.y * 360).dp)
@@ -392,23 +396,13 @@ private fun CeliaEditor() {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
-                            if (!CeliaAiService.isConfigured()) {
-                                Toast.makeText(context, if (isArabic) "خدمة CELIA AI تحتاج إعداد خادم آمن أولاً" else "Configure the secure CELIA AI server first", Toast.LENGTH_LONG).show()
-                            } else {
-                                busy = true
-                                scope.launch {
-                                    try {
-                                        val result = CeliaAiService.removeBackground(context, base!!)
-                                        val newFile = withContext(Dispatchers.IO) { ProjectStore.storeBitmap(context, result, "${p.id}-ai-${System.currentTimeMillis()}.png") }
-                                        source = result
-                                        project = p.copy(imageFile = newFile, updatedAt = System.currentTimeMillis())
-                                        Toast.makeText(context, if (isArabic) "اكتملت إزالة الخلفية" else "Background removed", Toast.LENGTH_LONG).show()
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, e.message ?: "AI request failed", Toast.LENGTH_LONG).show()
-                                    } finally { busy = false }
-                                }
-                            }
-                        }) { Text(if (isArabic) "إزالة الخلفية AI" else "AI Background") }
+                            selectionMode = !selectionMode
+                            if (!selectionMode) selectionMask = null
+                        }) { Text(if (selectionMode) "✓ إنهاء التحديد" else "✦ تحديد جزء") }
+                        OutlinedButton(enabled = selectionMask != null && !busy, onClick = { selectionMask = null }) {
+                            Text(if (isArabic) "مسح التحديد" else "Clear selection")
+                        }
+
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.TEXT, content = if (isArabic) "اكتب هنا" else "Your text"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ نص" else "+ Text") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.STICKER, content = "✨"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ ملصق" else "+ Sticker") }
                         OutlinedButton(enabled = !busy && base != null, onClick = {
@@ -430,6 +424,48 @@ private fun CeliaEditor() {
                                 }
                             }
                         }) { Text(if (isArabic) "تصدير" else "Export") }
+                    }
+                    if (selectionMask != null || selectionMode) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (isArabic) "التحديد الذكي والاستبدال التوليدي" else "Smart selection & generative replacement", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                        Text(if (isArabic) "ارسم بإصبعك فوق الجزء الذي تريد تغييره، ثم اكتب وصف البديل." else "Brush over the area you want to change, then describe the replacement.", color = Color(0xFF9EADB5), fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = editPrompt,
+                            onValueChange = { editPrompt = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(if (isArabic) "ماذا تريد في هذا الجزء؟" else "What should appear here?") },
+                            placeholder = { Text(if (isArabic) "مثال: استبدل الهاتف بساعة ذهبية" else "Example: Replace the phone with a gold watch") },
+                            minLines = 2,
+                            maxLines = 3
+                        )
+                        Button(
+                            enabled = !busy && selectionMask != null && editPrompt.isNotBlank() && CeliaAiService.isConfigured(),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val currentImage = base ?: return@Button
+                                val currentMask = selectionMask ?: return@Button
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val edited = CeliaAiService.editSelectedArea(context, currentImage, currentMask, editPrompt)
+                                        val newFile = withContext(Dispatchers.IO) {
+                                            ProjectStore.storeBitmap(context, edited, "${p.id}-edit-${System.currentTimeMillis()}.png")
+                                        }
+                                        source = edited
+                                        project = p.copy(imageFile = newFile, updatedAt = System.currentTimeMillis())
+                                        selectionMask = null
+                                        selectionMode = false
+                                        editPrompt = ""
+                                        Toast.makeText(context, if (isArabic) "تم تعديل الجزء المحدد" else "Selected area edited", Toast.LENGTH_LONG).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, e.message ?: "AI edit failed", Toast.LENGTH_LONG).show()
+                                    } finally { busy = false }
+                                }
+                            }
+                        ) { Text(if (isArabic) "✦ تنفيذ التعديل بالذكاء الاصطناعي" else "✦ Generate edit") }
+                        if (!CeliaAiService.isConfigured()) {
+                            Text(if (isArabic) "خادم التعديل غير مضبوط بعد." else "AI edit server is not configured yet.", color = Color(0xFFFFB86B), fontSize = 11.sp)
+                        }
                     }
                     Column(Modifier.fillMaxWidth().heightIn(max = 166.dp).verticalScroll(rememberScrollState())
                         .clip(RoundedCornerShape(12.dp)).background(Color(0xFF121B20)).padding(horizontal = 10.dp, vertical = 6.dp)) {
