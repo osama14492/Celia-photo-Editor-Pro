@@ -58,3 +58,7 @@ The repository includes a JSON project round-trip unit test. GitHub Actions runs
 
 ## Offline and data notes
 Project JSON and source images are stored in app-private storage. Uninstalling the app removes that data; export/backup projects before uninstalling. AI requests require internet; all local editing/project functions are designed to work offline.
+
+
+## CELIA branding update
+The Android app uses the CELIA logo from `app/src/main/res/drawable/celia_logo.png` for the launcher icon and editor header.
