@@ -72,6 +72,8 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          CERT_SHA256=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print tolower($2)}')
+          test "$CERT_SHA256" = "ad1f3c2e29fde8b323d998e587c84771e6f89f3dd4cf5c1d1941a27ca622feda"
       - name: Upload signed release APK
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
@@ -79,3 +81,18 @@ jobs:
           name: CELIA-SIGNED-RELEASE-APK
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  worker-validation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate Cloudflare Worker bundle
+        run: npx wrangler deploy --dry-run --outdir=../worker-dry-run
