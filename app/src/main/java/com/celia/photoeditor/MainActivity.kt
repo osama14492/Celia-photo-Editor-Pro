@@ -2,6 +2,7 @@ package com.celia.photoeditor
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -138,6 +139,49 @@ private fun CeliaEditor() {
                     if (busy) CircularProgressIndicator(color = accent)
                 }
                 if (p != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            val current = base ?: return@OutlinedButton
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val rotated = withContext(Dispatchers.Default) {
+                                        val matrix = Matrix().apply { postRotate(90f) }
+                                        Bitmap.createBitmap(current, 0, 0, current.width, current.height, matrix, true)
+                                    }
+                                    val newFile = withContext(Dispatchers.IO) {
+                                        ProjectStore.storeBitmap(context, rotated, "${p.id}-rotate-${System.currentTimeMillis()}.png")
+                                    }
+                                    val moved = p.layers.map { it.copy(x = 1f - it.y, y = it.x, rotation = it.rotation + 90f) }
+                                    project = p.copy(imageFile = newFile, layers = moved, updatedAt = System.currentTimeMillis())
+                                    source = rotated
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Rotate failed", Toast.LENGTH_LONG).show()
+                                } finally { busy = false }
+                            }
+                        }) { Text(if (isArabic) "↻ تدوير" else "↻ Rotate") }
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            val current = base ?: return@OutlinedButton
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val rotated = withContext(Dispatchers.Default) {
+                                        val matrix = Matrix().apply { postRotate(-90f) }
+                                        Bitmap.createBitmap(current, 0, 0, current.width, current.height, matrix, true)
+                                    }
+                                    val newFile = withContext(Dispatchers.IO) {
+                                        ProjectStore.storeBitmap(context, rotated, "${p.id}-rotate-${System.currentTimeMillis()}.png")
+                                    }
+                                    val moved = p.layers.map { it.copy(x = it.y, y = 1f - it.x, rotation = it.rotation - 90f) }
+                                    project = p.copy(imageFile = newFile, layers = moved, updatedAt = System.currentTimeMillis())
+                                    source = rotated
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Rotate failed", Toast.LENGTH_LONG).show()
+                                } finally { busy = false }
+                            }
+                        }) { Text(if (isArabic) "↺ تدوير" else "↺ Rotate") }
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
