@@ -25,6 +25,7 @@ data class EditorProject(
     val brightness: Float = 0f,
     val contrast: Float = 1f,
     val saturation: Float = 1f,
+    val filter: String = "NONE",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -33,7 +34,7 @@ object ProjectJson {
         val root = JSONObject().put("id", p.id).put("name", p.name)
             .put("imageFile", p.imageFile).put("brightness", p.brightness)
             .put("contrast", p.contrast).put("saturation", p.saturation)
-            .put("updatedAt", p.updatedAt)
+            .put("filter", p.filter).put("updatedAt", p.updatedAt)
         val arr = JSONArray()
         p.layers.forEach { l ->
             arr.put(JSONObject().put("id", l.id).put("kind", l.kind.name)
@@ -64,6 +65,7 @@ object ProjectJson {
             brightness = o.optDouble("brightness", 0.0).toFloat(),
             contrast = o.optDouble("contrast", 1.0).toFloat(),
             saturation = o.optDouble("saturation", 1.0).toFloat(),
+            filter = o.optString("filter", "NONE"),
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
         )
     }
