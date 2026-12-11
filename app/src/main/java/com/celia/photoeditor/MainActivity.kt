@@ -82,6 +82,23 @@ private fun CeliaEditor() {
     var undoProject by remember { mutableStateOf<EditorProject?>(null) }
     var savedProjects by remember { mutableStateOf(emptyList<EditorProject>()) }
     val scope = rememberCoroutineScope()
+    fun openSavedProject(saved: EditorProject, closeProjects: Boolean = false) {
+        busy = true
+        scope.launch {
+            try {
+                val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, saved.imageFile) }
+                    ?: error("ملف الصورة الأصلي للمشروع غير موجود.")
+                project = saved
+                source = bmp
+                selected = null
+                if (closeProjects) showProjects = false
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Could not open project", Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+            }
+        }
+    }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             busy = true
@@ -154,11 +171,7 @@ private fun CeliaEditor() {
                     items(savedProjects, key = { it.id }) { saved ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF182127)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable {
-                                busy = true
-                                scope.launch {
-                                    val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, saved.imageFile) }
-                                    project = saved; source = bmp; selected = null; showProjects = false; busy = false
-                                }
+                                openSavedProject(saved, closeProjects = true)
                             }.padding(5.dp)) {
                                 Text(saved.name, color = Color.White)
                                 Text("${saved.layers.size} layers", color = accent, fontSize = 11.sp)
@@ -270,14 +283,7 @@ private fun CeliaEditor() {
                                 savedProjects.take(3).forEach { saved ->
                                     Card(
                                         modifier = Modifier.fillMaxWidth().clickable {
-                                            busy = true
-                                            scope.launch {
-                                                val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, saved.imageFile) }
-                                                project = saved
-                                                source = bmp
-                                                selected = null
-                                                busy = false
-                                            }
+                                            openSavedProject(saved)
                                         },
                                         shape = RoundedCornerShape(16.dp),
                                         colors = CardDefaults.cardColors(containerColor = Color(0xFF19252B))
