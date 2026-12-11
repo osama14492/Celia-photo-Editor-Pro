@@ -158,7 +158,7 @@ private fun CeliaEditor() {
                 Box(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
                         Image(base.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
-                        SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize().padding(8.dp), clearSignal = selectionReset)
+                        SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize().padding(8.dp), clearSignal = selectionReset + p.id.hashCode())
                         p.layers.filter { it.visible }.forEach { layer ->
                             Text(layer.content, modifier = Modifier.align(Alignment.TopStart)
                                 .offset(x = (layer.x * 260).dp, y = (layer.y * 360).dp)
