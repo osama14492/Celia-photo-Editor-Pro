@@ -71,6 +71,8 @@ private fun CeliaEditor() {
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     var showProjects by remember { mutableStateOf(false) }
+    var showThemeSettings by remember { mutableStateOf(false) }
+    var themeIndex by remember { mutableIntStateOf(context.getSharedPreferences("celia_ui", 0).getInt("theme", 0)) }
     var isArabic by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -96,6 +98,29 @@ private fun CeliaEditor() {
                 Toast.makeText(context, e.message ?: "Could not open project", Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
+            }
+        }
+    }
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+        val current = project
+        if (current != null && uris.isNotEmpty()) {
+            busy = true
+            scope.launch {
+                try {
+                    val newLayers = withContext(Dispatchers.IO) {
+                        uris.mapIndexed { index, uri ->
+                            val fileName = ProjectStore.importImage(context, uri, "${current.id}-layer-${java.util.UUID.randomUUID()}")
+                            EditorLayer(kind = LayerKind.IMAGE, content = fileName,
+                                x = (0.22f + (index % 3) * 0.28f).coerceIn(0.12f, 0.88f),
+                                y = (0.30f + (index / 3) * 0.24f).coerceIn(0.15f, 0.85f), scale = 0.72f)
+                        }
+                    }
+                    project = current.copy(layers = current.layers + newLayers, updatedAt = System.currentTimeMillis())
+                    selected = newLayers.lastOrNull()?.id
+                    Toast.makeText(context, if (isArabic) "تمت إضافة ${newLayers.size} صور كطبقات مستقلة" else "Added ${newLayers.size} images as separate layers", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: "Could not add images", Toast.LENGTH_LONG).show()
+                } finally { busy = false }
             }
         }
     }
@@ -140,15 +165,20 @@ private fun CeliaEditor() {
     }
     val p = project
     val base = source
-    val accent = Color(0xFF20C7C1)
-    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = Color(0xFF090D10), surface = Color(0xFF151B20))) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF090D10)).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)) {
+    val accent = when (themeIndex) { 1 -> Color(0xFF55D6A7); 2 -> Color(0xFFFFC36B); else -> Color(0xFF9B8CFF) }
+    val appBackground = when (themeIndex) { 1 -> Color(0xFF071B1B); 2 -> Color(0xFF17130F); else -> Color(0xFF0B1020) }
+    val appSurface = when (themeIndex) { 1 -> Color(0xFF102B29); 2 -> Color(0xFF2A2118); else -> Color(0xFF171E32) }
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = appBackground, surface = appSurface)) {
+        Column(Modifier.fillMaxSize().background(appBackground).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     Text("PHOTO EDITOR PRO  •  V1.8", color = Color(0xFFD9B86C), fontSize = 10.sp)
                 }
-                TextButton(onClick = { isArabic = !isArabic }) { Text(if (isArabic) "EN" else "عربي") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showThemeSettings = true }) { Text(if (isArabic) "الثيم" else "Theme", color = accent) }
+                    TextButton(onClick = { isArabic = !isArabic }) { Text(if (isArabic) "EN" else "عربي") }
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,7 +221,7 @@ private fun CeliaEditor() {
                 }
                 TextButton(onClick = { showProjects = false }) { Text(if (isArabic) "رجوع للمحرر" else "Back to editor") }
             } else {
-                BoxWithConstraints(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
+                BoxWithConstraints(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(appSurface), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
                         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(1.dp)
                         val availableHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
@@ -203,11 +233,25 @@ private fun CeliaEditor() {
                             Image(base.asImageBitmap(), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
                             SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize(), clearSignal = selectionReset + p.id.hashCode())
                             p.layers.filter { it.visible }.forEach { layer ->
-                                Text(layer.content, modifier = Modifier.align(Alignment.Center)
-                                    .offset(x = ((layer.x - .5f) * displayWidth.value).dp, y = ((layer.y - .5f) * displayHeight.value).dp)
-                                    .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale)
-                                    .clickable(enabled = !selectionMode) { selected = layer.id },
-                                    color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                if (layer.kind == LayerKind.IMAGE) {
+                                    val overlayBitmap = remember(layer.content) { ProjectStore.loadBitmap(context, layer.content) }
+                                    if (overlayBitmap != null) {
+                                        val overlayWidth = displayWidth * (.36f * layer.scale)
+                                        val overlayHeight = overlayWidth * (overlayBitmap.height.toFloat() / overlayBitmap.width)
+                                        Image(overlayBitmap.asImageBitmap(), contentDescription = "Image layer",
+                                            modifier = Modifier.align(Alignment.Center)
+                                                .offset(x = ((layer.x - .5f) * displayWidth.value).dp, y = ((layer.y - .5f) * displayHeight.value).dp)
+                                                .size(overlayWidth, overlayHeight)
+                                                .graphicsLayer(rotationZ = layer.rotation)
+                                                .clickable(enabled = !selectionMode) { selected = layer.id })
+                                    }
+                                } else {
+                                    Text(layer.content, modifier = Modifier.align(Alignment.Center)
+                                        .offset(x = ((layer.x - .5f) * displayWidth.value).dp, y = ((layer.y - .5f) * displayHeight.value).dp)
+                                        .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale)
+                                        .clickable(enabled = !selectionMode) { selected = layer.id },
+                                        color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     } else {
@@ -455,6 +499,7 @@ private fun CeliaEditor() {
                             }) { Text(if (isArabic) "↶ تراجع" else "↶ Undo") }
                         }
 
+                        Button(onClick = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (isArabic) "+ صور متعددة" else "+ Images") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.TEXT, content = if (isArabic) "اكتب هنا" else "Your text"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ نص" else "+ Text") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.STICKER, content = "✨"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ ملصق" else "+ Sticker") }
                         OutlinedButton(enabled = !busy && base != null, onClick = {
@@ -463,7 +508,7 @@ private fun CeliaEditor() {
                             scope.launch {
                                 try {
                                     val rendered = withContext(Dispatchers.Default) {
-                                        LayerRenderer.render(p, current)
+                                        LayerRenderer.render(context, p, current)
                                     }
                                     withContext(Dispatchers.IO) {
                                         ProjectStore.export(context, p, rendered)
@@ -551,7 +596,7 @@ private fun CeliaEditor() {
                                 .background(if (active) Color(0xFF203A3B) else Color(0xFF182127))
                                 .clickable { selected = layer.id }.padding(horizontal = 8.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(layer.content, color = Color.White, modifier = Modifier.weight(1f))
+                                Text(if (layer.kind == LayerKind.IMAGE) (if (isArabic) "صورة مضافة" else "Added image") else layer.content, color = Color.White, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { project = p.copy(layers = p.layers.map { if (it.id == layer.id) it.copy(visible = !it.visible) else it }) }) { Text(if (layer.visible) "◉" else "○") }
                                 TextButton(onClick = { project = p.copy(layers = p.layers.filterNot { it.id == layer.id }); if (selected == layer.id) selected = null }) { Text("✕", color = Color(0xFFFF7777)) }
                             }
@@ -586,6 +631,31 @@ private fun CeliaEditor() {
                     }
                 }
             }
+        }
+        if (showThemeSettings) {
+            AlertDialog(
+                onDismissRequest = { showThemeSettings = false },
+                title = { Text(if (isArabic) "اختيار مظهر CELIA" else "Choose CELIA appearance") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            (if (isArabic) "ليلي بنفسجي" else "Midnight Violet") to Color(0xFF9B8CFF),
+                            (if (isArabic) "زمردي" else "Emerald Studio") to Color(0xFF55D6A7),
+                            (if (isArabic) "ذهبي دافئ" else "Warm Gold") to Color(0xFFFFC36B)
+                        ).forEachIndexed { index, choice ->
+                            OutlinedButton(onClick = {
+                                themeIndex = index
+                                context.getSharedPreferences("celia_ui", 0).edit().putInt("theme", index).apply()
+                                showThemeSettings = false
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("●  ${choice.first}", color = choice.second)
+                                if (themeIndex == index) Text("  ✓", color = choice.second)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showThemeSettings = false }) { Text(if (isArabic) "إغلاق" else "Close") } }
+            )
         }
         pendingAiEdit?.let { edited ->
             AlertDialog(
