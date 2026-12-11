@@ -73,7 +73,9 @@ object LayerRenderer {
             val y = layer.y * result.height
             canvas.save()
             canvas.rotate(layer.rotation, x, y)
-            canvas.drawText(layer.content, x, y, paint)
+            val metrics = paint.fontMetrics
+            val centeredBaseline = y - (metrics.ascent + metrics.descent) / 2f
+            canvas.drawText(layer.content, x, centeredBaseline, paint)
             canvas.restore()
         }
         return result
