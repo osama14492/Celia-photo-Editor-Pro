@@ -432,7 +432,7 @@ private fun CeliaEditor() {
                         }) { Text(if (isArabic) "↕ قلب رأسي" else "↕ Flip V") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
                             selectionMode = !selectionMode
                             if (!selectionMode) { selectionMask = null; selectionReset++ }
