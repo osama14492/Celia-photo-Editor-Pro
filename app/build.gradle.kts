@@ -15,7 +15,7 @@ android {
         targetSdk = 35
         versionCode = 20
         versionName = "1.9.1"
-        buildConfigField("String", "CELIA_AI_REMOVE_BG_URL", "\"\${celiaAiUrl.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\"")}\"")
+        buildConfigField("String", "CELIA_AI_REMOVE_BG_URL", "\"${celiaAiUrl.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\"")}\"")
     }
     buildFeatures {
         compose = true
