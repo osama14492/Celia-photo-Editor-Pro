@@ -1,6 +1,6 @@
-# CELIA PHOTO EDITOR PRO — V1.5.0
+# CELIA PHOTO EDITOR PRO — V1.6.0
 
-Android photo editor built with Kotlin + Jetpack Compose. Core editor and project storage are local/offline. `versionCode=15`, `versionName=1.5.0`, `minSdk=26`, `targetSdk=35`.
+Android photo editor built with Kotlin + Jetpack Compose. Core editor and project storage are local/offline. `versionCode=16`, `versionName=1.6.0`, `minSdk=26`, `targetSdk=35`.
 
 ## Included
 - Android Photo Picker import.
