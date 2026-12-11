@@ -105,8 +105,10 @@ export default {
           "x-content-type-options": "nosniff",
         },
       });
-    } catch {
-      return json("CELIA AI could not process this image. Please try another image.", 502);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("CELIA_AI_PROCESSING_ERROR", detail);
+      return json("CELIA AI processing failed: " + detail.slice(0, 300), 502);
     }
   },
 };
