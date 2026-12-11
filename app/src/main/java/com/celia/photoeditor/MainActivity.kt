@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private fun cropToAspectRatio(source: Bitmap, ratio: Float): Bitmap {
     val sourceRatio = source.width.toFloat() / source.height.toFloat()
@@ -86,6 +87,13 @@ private fun CeliaEditor() {
                 selected = null
                 busy = false
             }
+        }
+    }
+    LaunchedEffect(project) {
+        val current = project
+        if (current != null) {
+            delay(700)
+            withContext(Dispatchers.IO) { ProjectStore.save(context, current) }
         }
     }
     val p = project
