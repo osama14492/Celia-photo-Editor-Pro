@@ -52,4 +52,39 @@ object CeliaAiService {
             upload.delete()
         }
     }
+    suspend fun editSelectedArea(context: Context, input: Bitmap, mask: Bitmap, prompt: String): Bitmap = withContext(Dispatchers.IO) {
+        require(prompt.isNotBlank()) { "اكتب وصف التعديل أولاً." }
+        require(mask.width == input.width && mask.height == input.height) { "مقاس التحديد لا يطابق الصورة." }
+        val base = BuildConfig.CELIA_AI_REMOVE_BG_URL.trim().trimEnd('/')
+        require(base.startsWith("https://")) { "خدمة CELIA AI غير مضبوطة. يلزم عنوان HTTPS." }
+        val imageFile = File(context.cacheDir, "celia-edit-input.jpg")
+        val maskFile = File(context.cacheDir, "celia-edit-mask.png")
+        FileOutputStream(imageFile).use { out ->
+            check(input.compress(Bitmap.CompressFormat.JPEG, 94, out)) { "تعذر تجهيز الصورة" }
+        }
+        FileOutputStream(maskFile).use { out ->
+            check(mask.compress(Bitmap.CompressFormat.PNG, 100, out)) { "تعذر تجهيز التحديد" }
+        }
+        try {
+            val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("image", "celia-input.jpg", imageFile.asRequestBody("image/jpeg".toMediaType()))
+                .addFormDataPart("mask", "celia-mask.png", maskFile.asRequestBody("image/png".toMediaType()))
+                .addFormDataPart("prompt", prompt.trim())
+                .build()
+            val request = Request.Builder().url("$base/edit-image").post(body).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val detail = response.body?.string()?.take(240).orEmpty()
+                    error("خدمة CELIA AI أعادت HTTP ${response.code}: ${detail.ifBlank { "تعذر تنفيذ التعديل" }}")
+                }
+                val bytes = response.body?.bytes() ?: error("استجابة AI فارغة")
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    ?: error("الخادم لم يُرجع صورة صالحة")
+            }
+        } finally {
+            imageFile.delete()
+            maskFile.delete()
+        }
+    }
+
 }
