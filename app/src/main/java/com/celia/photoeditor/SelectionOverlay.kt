@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -29,7 +30,7 @@ fun SelectionOverlay(
     modifier: Modifier = Modifier,
     clearSignal: Int = 0
 ) {
-    val strokes = remember(imageWidth, imageHeight) { mutableStateListOf<MutableList<Offset>>() }
+    val strokes = remember(imageWidth, imageHeight) { mutableStateListOf<SnapshotStateList<Offset>>() }
     LaunchedEffect(clearSignal) {
         strokes.clear()
         onMaskReady(null)
@@ -51,7 +52,7 @@ fun SelectionOverlay(
             }
             detectDragGestures(
                 onDragStart = { start ->
-                    strokes.add(mutableListOf(toImagePoint(start)))
+                    strokes.add(mutableStateListOf(toImagePoint(start)))
                 },
                 onDrag = { change, _ ->
                     strokes.lastOrNull()?.add(toImagePoint(change.position))
@@ -91,7 +92,7 @@ fun SelectionOverlay(
             )
         }
     ) {
-        if (enabled && strokes.isNotEmpty()) {
+        if (strokes.isNotEmpty()) {
             val scale = min(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
             val shownWidth = imageWidth * scale
             val shownHeight = imageHeight * scale
