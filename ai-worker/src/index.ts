@@ -27,23 +27,55 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 async function imageResponse(result: unknown): Promise<Response> {
-  const data = result as { image?: string; result?: { image?: string } };
-  const outputUrl = data?.image || data?.result?.image;
-  if (!outputUrl || typeof outputUrl !== "string") {
-    return json("AI provider returned no processed image.", 502);
+  const data = (result && typeof result === "object" ? result : {}) as {
+    image?: unknown;
+    result?: { image?: unknown; error?: unknown };
+    state?: unknown;
+    error?: unknown;
+  };
+  const state = typeof data.state === "string" ? data.state : "";
+  const providerError = typeof data.error === "string" ? data.error :
+    (typeof data.result?.error === "string" ? data.result.error : "");
+  if (state && state.toLowerCase() !== "completed") {
+    console.error("CELIA_AI_PROVIDER_STATE", state, providerError.slice(0, 300));
+    return json("AI provider state: " + state + (providerError ? " — " + providerError.slice(0, 240) : ""), 502);
   }
-  const parsed = new URL(outputUrl);
+
+  const output = data.image ?? data.result?.image;
+  if (typeof output !== "string" || !output) {
+    const keys = Object.keys(data).join(",");
+    console.error("CELIA_AI_EMPTY_RESULT", keys, state, providerError.slice(0, 300));
+    return json("AI provider returned no image. State: " + (state || "unknown") +
+      (providerError ? ". " + providerError.slice(0, 220) : ". Result fields: " + (keys || "none")), 502);
+  }
+
+  if (output.startsWith("data:image/")) {
+    const match = output.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return json("AI provider returned an invalid image data URI.", 502);
+    const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+    if (bytes.byteLength < 1 || bytes.byteLength > 25 * 1024 * 1024) return json("Processed image size is invalid.", 502);
+    return new Response(bytes, { status: 200, headers: {
+      "content-type": match[1], "cache-control": "no-store, private", "x-content-type-options": "nosniff",
+    }});
+  }
+
+  let parsed: URL;
+  try { parsed = new URL(output); } catch { return json("AI provider returned an invalid image URL.", 502); }
   if (parsed.protocol !== "https:") return json("Invalid AI result URL.", 502);
-  const output = await fetch(parsed.toString(), { redirect: "follow" });
-  if (!output.ok) return json("Could not retrieve the processed image.", 502);
-  const outputType = (output.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  let response: Response;
+  try { response = await fetch(parsed.toString(), { redirect: "follow" }); }
+  catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("CELIA_AI_RESULT_DOWNLOAD_ERROR", detail);
+    return json("Could not connect to the generated image host: " + detail.slice(0, 180), 502);
+  }
+  if (!response.ok) return json("Generated image host returned HTTP " + response.status + ".", 502);
+  const outputType = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
   if (!["image/png", "image/jpeg", "image/webp"].includes(outputType)) {
-    return json("AI provider returned an unsupported image format.", 502);
+    return json("AI provider returned an unsupported image format: " + (outputType || "unknown"), 502);
   }
-  const bytes = await output.arrayBuffer();
-  if (bytes.byteLength < 1 || bytes.byteLength > 25 * 1024 * 1024) {
-    return json("Processed image size is invalid.", 502);
-  }
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength < 1 || bytes.byteLength > 25 * 1024 * 1024) return json("Processed image size is invalid.", 502);
   return new Response(bytes, {
     status: 200,
     headers: {
