@@ -50,7 +50,17 @@ object ProjectStore {
     fun loadBitmap(context: Context, imageFile: String): Bitmap? {
         val f = File(root(context), imageFile)
         if (!f.exists()) return null
-        return BitmapFactory.decodeFile(f.absolutePath)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
+        var sampleSize = 1
+        while (maxDimension / sampleSize > 4096) sampleSize *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(f.absolutePath, options)
     }
 
     fun export(context: Context, project: EditorProject, bitmap: Bitmap): String {
