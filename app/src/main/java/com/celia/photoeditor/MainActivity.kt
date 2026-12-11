@@ -473,7 +473,7 @@ private fun CeliaEditor() {
                     }
                     if (selectionMask != null || selectionMode) {
                         Spacer(Modifier.height(8.dp))
-                        Text(if (isArabic) "التحديد الذكي والاستبدال التوليدي" else "Smart selection & generative replacement", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                        Text(if (isArabic) "التحديد بالفرشاة والاستبدال التوليدي" else "Brush selection & generative replacement", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
                         Text(if (isArabic) "ارسم بإصبعك فوق الجزء الذي تريد تغييره، ثم اكتب وصف البديل." else "Brush over the area you want to change, then describe the replacement.", color = Color(0xFF9EADB5), fontSize = 12.sp)
                         OutlinedTextField(
                             value = editPrompt,
