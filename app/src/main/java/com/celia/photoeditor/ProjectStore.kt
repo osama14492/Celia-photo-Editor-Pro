@@ -42,6 +42,7 @@ object ProjectStore {
     fun delete(context: Context, project: EditorProject) {
         File(root(context), "${project.id}.celia.json").delete()
         File(root(context), project.imageFile).delete()
+        project.layers.filter { it.kind == LayerKind.IMAGE }.forEach { layer -> File(root(context), layer.content).delete() }
     }
 
     fun list(context: Context): List<EditorProject> = root(context).listFiles()
