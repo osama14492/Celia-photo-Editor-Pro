@@ -75,6 +75,7 @@ private fun CeliaEditor() {
     var busy by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectionMask by remember { mutableStateOf<Bitmap?>(null) }
+    var selectionReset by remember { mutableIntStateOf(0) }
     var editPrompt by remember { mutableStateOf("") }
     var savedProjects by remember { mutableStateOf(emptyList<EditorProject>()) }
     val scope = rememberCoroutineScope()
@@ -157,7 +158,7 @@ private fun CeliaEditor() {
                 Box(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
                         Image(base.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
-                        SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize().padding(8.dp))
+                        SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize().padding(8.dp), clearSignal = selectionReset)
                         p.layers.filter { it.visible }.forEach { layer ->
                             Text(layer.content, modifier = Modifier.align(Alignment.TopStart)
                                 .offset(x = (layer.x * 260).dp, y = (layer.y * 360).dp)
@@ -397,9 +398,9 @@ private fun CeliaEditor() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
                             selectionMode = !selectionMode
-                            if (!selectionMode) selectionMask = null
+                            if (!selectionMode) { selectionMask = null; selectionReset++ }
                         }) { Text(if (selectionMode) "✓ إنهاء التحديد" else "✦ تحديد جزء") }
-                        OutlinedButton(enabled = selectionMask != null && !busy, onClick = { selectionMask = null }) {
+                        OutlinedButton(enabled = selectionMask != null && !busy, onClick = { selectionMask = null; selectionReset++ }) {
                             Text(if (isArabic) "مسح التحديد" else "Clear selection")
                         }
 
