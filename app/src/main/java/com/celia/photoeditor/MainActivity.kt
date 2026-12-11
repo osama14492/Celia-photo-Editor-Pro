@@ -77,6 +77,9 @@ private fun CeliaEditor() {
     var selectionMask by remember { mutableStateOf<Bitmap?>(null) }
     var selectionReset by remember { mutableIntStateOf(0) }
     var editPrompt by remember { mutableStateOf("") }
+    var pendingAiEdit by remember { mutableStateOf<Bitmap?>(null) }
+    var undoSource by remember { mutableStateOf<Bitmap?>(null) }
+    var undoProject by remember { mutableStateOf<EditorProject?>(null) }
     var savedProjects by remember { mutableStateOf(emptyList<EditorProject>()) }
     val scope = rememberCoroutineScope()
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -403,6 +406,15 @@ private fun CeliaEditor() {
                         OutlinedButton(enabled = selectionMask != null && !busy, onClick = { selectionMask = null; selectionReset++ }) {
                             Text(if (isArabic) "مسح التحديد" else "Clear selection")
                         }
+                        if (undoSource != null && undoProject != null) {
+                            OutlinedButton(enabled = !busy, onClick = {
+                                source = undoSource
+                                project = undoProject
+                                undoSource = null
+                                undoProject = null
+                                Toast.makeText(context, if (isArabic) "تم التراجع عن آخر تعديل" else "Last AI edit undone", Toast.LENGTH_SHORT).show()
+                            }) { Text(if (isArabic) "↶ تراجع" else "↶ Undo") }
+                        }
 
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.TEXT, content = if (isArabic) "اكتب هنا" else "Your text"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ نص" else "+ Text") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.STICKER, content = "✨"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ ملصق" else "+ Sticker") }
@@ -449,15 +461,8 @@ private fun CeliaEditor() {
                                 scope.launch {
                                     try {
                                         val edited = CeliaAiService.editSelectedArea(context, currentImage, currentMask, editPrompt)
-                                        val newFile = withContext(Dispatchers.IO) {
-                                            ProjectStore.storeBitmap(context, edited, "${p.id}-edit-${System.currentTimeMillis()}.png")
-                                        }
-                                        source = edited
-                                        project = p.copy(imageFile = newFile, updatedAt = System.currentTimeMillis())
-                                        selectionMask = null
-                                        selectionMode = false
-                                        editPrompt = ""
-                                        Toast.makeText(context, if (isArabic) "تم تعديل الجزء المحدد" else "Selected area edited", Toast.LENGTH_LONG).show()
+                                        pendingAiEdit = edited
+                                        Toast.makeText(context, if (isArabic) "النتيجة جاهزة للمراجعة" else "Edit is ready to preview", Toast.LENGTH_LONG).show()
                                     } catch (e: Exception) {
                                         Toast.makeText(context, e.message ?: "AI edit failed", Toast.LENGTH_LONG).show()
                                     } finally { busy = false }
@@ -539,6 +544,56 @@ private fun CeliaEditor() {
                     }
                 }
             }
+        }
+        pendingAiEdit?.let { edited ->
+            AlertDialog(
+                onDismissRequest = { if (!busy) pendingAiEdit = null },
+                title = { Text(if (isArabic) "معاينة التعديل" else "Preview your edit") },
+                text = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (isArabic) "قبل" else "Before", color = Color.White, fontWeight = FontWeight.Bold)
+                            source?.let { original ->
+                                Image(original.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().height(150.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(if (isArabic) "بعد" else "After", color = Color.White, fontWeight = FontWeight.Bold)
+                            Image(edited.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().height(150.dp))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !busy, onClick = {
+                        val currentProject = project ?: return@TextButton
+                        busy = true
+                        pendingAiEdit = null
+                        scope.launch {
+                            try {
+                                val newFile = withContext(Dispatchers.IO) {
+                                    ProjectStore.storeBitmap(context, edited, "${currentProject.id}-edit-${System.currentTimeMillis()}.png")
+                                }
+                                undoSource = source
+                                undoProject = currentProject
+                                source = edited
+                                project = currentProject.copy(imageFile = newFile, updatedAt = System.currentTimeMillis())
+                                selectionMask = null
+                                selectionMode = false
+                                selectionReset++
+                                editPrompt = ""
+                                Toast.makeText(context, if (isArabic) "تم اعتماد التعديل" else "Edit applied", Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, e.message ?: "Could not save edit", Toast.LENGTH_LONG).show()
+                            } finally { busy = false }
+                        }
+                    }) { Text(if (isArabic) "اعتماد" else "Apply") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !busy, onClick = { pendingAiEdit = null }) {
+                        Text(if (isArabic) "رفض" else "Discard")
+                    }
+                }
+            )
         }
     }
 }
