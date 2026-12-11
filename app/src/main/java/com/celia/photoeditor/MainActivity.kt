@@ -190,15 +190,15 @@ private fun CeliaEditor() {
                         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(1.dp)
                         val availableHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
                         val imageRatio = base.width.toFloat() / base.height.toFloat()
-                        val availableRatio = availableWidth / availableHeight
-                        val displayWidth = if (availableRatio > imageRatio) availableHeight * imageRatio else availableWidth
-                        val displayHeight = displayWidth / imageRatio
+                        val availableRatio = availableWidth.value / availableHeight.value
+                        val displayWidth = if (availableRatio > imageRatio) (availableHeight.value * imageRatio).dp else availableWidth
+                        val displayHeight = (displayWidth.value / imageRatio).dp
                         Box(Modifier.size(displayWidth, displayHeight), contentAlignment = Alignment.Center) {
                             Image(base.asImageBitmap(), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
                             SelectionOverlay(imageWidth = base.width, imageHeight = base.height, enabled = selectionMode, onMaskReady = { selectionMask = it }, modifier = Modifier.fillMaxSize(), clearSignal = selectionReset + p.id.hashCode())
                             p.layers.filter { it.visible }.forEach { layer ->
                                 Text(layer.content, modifier = Modifier.align(Alignment.Center)
-                                    .offset(x = (layer.x - .5f) * displayWidth, y = (layer.y - .5f) * displayHeight)
+                                    .offset(x = ((layer.x - .5f) * displayWidth.value).dp, y = ((layer.y - .5f) * displayHeight.value).dp)
                                     .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale)
                                     .clickable { selected = layer.id },
                                     color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
