@@ -111,7 +111,7 @@ private fun CeliaEditor() {
     val base = source
     val accent = Color(0xFF20C7C1)
     MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = Color(0xFF090D10), surface = Color(0xFF151B20))) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF090D10)).padding(14.dp)) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF090D10)).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -545,7 +545,7 @@ private fun CeliaEditor() {
                             OutlinedButton(onClick = { project = p.copy(layers = p.layers.map { if (it.id == activeLayer.id) it.copy(rotation = it.rotation + 15f) else it }) }) { Text("↷ 15°") }
                             OutlinedButton(onClick = {
                                 val idx = p.layers.indexOfFirst { it.id == activeLayer.id }
-                                if (idx > 0) { val list = p.layers.toMutableList(); val item = list.removeAt(idx); list.add(idx - 1, item); project = p.copy(layers = list) }
+                                if (idx < p.layers.lastIndex) { val list = p.layers.toMutableList(); val item = list.removeAt(idx); list.add(idx + 1, item); project = p.copy(layers = list) }
                             }) { Text(if (isArabic) "للأمام ↑" else "Forward ↑") }
                         }
                     }
