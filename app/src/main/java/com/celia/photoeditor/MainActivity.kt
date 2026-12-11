@@ -179,6 +179,12 @@ private fun CeliaEditor() {
                             TextButton(onClick = {
                                 ProjectStore.delete(context, saved)
                                 savedProjects = savedProjects.filterNot { it.id == saved.id }
+                                if (project?.id == saved.id) {
+                                    project = null
+                                    source = null
+                                    selected = null
+                                    showProjects = false
+                                }
                             }) { Text(if (isArabic) "حذف" else "Delete", color = Color(0xFFFF7777)) }
                         }
                     }
