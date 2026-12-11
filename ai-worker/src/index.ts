@@ -50,7 +50,7 @@ async function imageResponse(result: unknown): Promise<Response> {
   }
 
   if (output.startsWith("data:image/")) {
-    const match = output.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+    const match = output.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
     if (!match) return json("AI provider returned an invalid image data URI.", 502);
     const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
     if (bytes.byteLength < 1 || bytes.byteLength > 25 * 1024 * 1024) return json("Processed image size is invalid.", 502);
