@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,7 +124,7 @@ private fun CeliaEditor() {
             } else {
                 Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
-                        Image(base.asImageBitmap(), null, Modifier.fillMaxWidth().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation))))
+                        Image(base.asImageBitmap(), null, Modifier.fillMaxWidth().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
                         p.layers.filter { it.visible }.forEach { layer ->
                             Text(layer.content, modifier = Modifier.align(Alignment.TopStart)
                                 .offset(x = (layer.x * 260).dp, y = (layer.y * 360).dp)
@@ -172,14 +173,28 @@ private fun CeliaEditor() {
                     }
                     Column(Modifier.fillMaxWidth().heightIn(max = 166.dp).verticalScroll(rememberScrollState())
                         .clip(RoundedCornerShape(12.dp)).background(Color(0xFF121B20)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(if (isArabic) "ضبط الصورة" else "Image adjustments", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                        Text(if (isArabic) "الفلاتر الجاهزة" else "Preset filters", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("NONE", "VIVID", "MONO", "WARM", "COOL", "VINTAGE").forEach { preset ->
+                                val label = when (preset) {
+                                    "NONE" -> if (isArabic) "أصلي" else "Original"
+                                    "VIVID" -> if (isArabic) "حيوي" else "Vivid"
+                                    "MONO" -> if (isArabic) "أبيض وأسود" else "Mono"
+                                    "WARM" -> if (isArabic) "دافئ" else "Warm"
+                                    "COOL" -> if (isArabic) "بارد" else "Cool"
+                                    else -> if (isArabic) "كلاسيك" else "Vintage"
+                                }
+                                if (p.filter == preset) Button(onClick = { project = p.copy(filter = preset) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) { Text(label, fontSize = 11.sp) }
+                                else OutlinedButton(onClick = { project = p.copy(filter = preset) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) { Text(label, fontSize = 11.sp) }
+                            }
+                        }
                         Text("${if (isArabic) "السطوع" else "Brightness"}  ${p.brightness.toInt()}", color = Color.White, fontSize = 12.sp)
                         Slider(value = p.brightness.coerceIn(-100f, 100f), onValueChange = { v -> project = p.copy(brightness = v) }, valueRange = -100f..100f)
                         Text("${if (isArabic) "التباين" else "Contrast"}  ${"%.2f".format(p.contrast)}", color = Color.White, fontSize = 12.sp)
                         Slider(value = p.contrast.coerceIn(.5f, 2f), onValueChange = { v -> project = p.copy(contrast = v) }, valueRange = .5f..2f)
                         Text("${if (isArabic) "التشبّع" else "Saturation"}  ${"%.2f".format(p.saturation)}", color = Color.White, fontSize = 12.sp)
                         Slider(value = p.saturation.coerceIn(0f, 2f), onValueChange = { v -> project = p.copy(saturation = v) }, valueRange = 0f..2f)
-                        TextButton(onClick = { project = p.copy(brightness = 0f, contrast = 1f, saturation = 1f) }) {
+                        TextButton(onClick = { project = p.copy(brightness = 0f, contrast = 1f, saturation = 1f, filter = "NONE") }) {
                             Text(if (isArabic) "إعادة ضبط الألوان" else "Reset adjustments")
                         }
                     }
