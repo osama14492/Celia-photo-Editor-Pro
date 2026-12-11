@@ -104,7 +104,7 @@ private fun CeliaEditor() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("PHOTO EDITOR PRO  •  V1.5", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                    Text("PHOTO EDITOR PRO  •  V1.6", color = Color(0xFFD9B86C), fontSize = 10.sp)
                 }
                 TextButton(onClick = { isArabic = !isArabic }) { Text(if (isArabic) "EN" else "عربي") }
             }
@@ -304,14 +304,23 @@ private fun CeliaEditor() {
                         }) { Text(if (isArabic) "إزالة الخلفية AI" else "AI Background") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.TEXT, content = if (isArabic) "اكتب هنا" else "Your text"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ نص" else "+ Text") }
                         Button(onClick = { val layer = EditorLayer(kind = LayerKind.STICKER, content = "✨"); project = p.copy(layers = p.layers + layer); selected = layer.id }) { Text(if (isArabic) "+ ملصق" else "+ Sticker") }
-                        OutlinedButton(onClick = {
-                            runCatching {
-                                val rendered = LayerRenderer.render(p, base!!)
-                                ProjectStore.export(context, p, rendered)
-                            }.onSuccess { fileName ->
-                                Toast.makeText(context, if (isArabic) "تم حفظ الصورة في Pictures/CeliaPhotoEditorPro" else "Saved to Pictures/CeliaPhotoEditorPro", Toast.LENGTH_LONG).show()
-                            }.onFailure { error ->
-                                Toast.makeText(context, error.message ?: "Export failed", Toast.LENGTH_LONG).show()
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            val current = base ?: return@OutlinedButton
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val rendered = withContext(Dispatchers.Default) {
+                                        LayerRenderer.render(p, current)
+                                    }
+                                    withContext(Dispatchers.IO) {
+                                        ProjectStore.export(context, p, rendered)
+                                    }
+                                    Toast.makeText(context, if (isArabic) "تم حفظ الصورة في Pictures/CeliaPhotoEditorPro" else "Saved to Pictures/CeliaPhotoEditorPro", Toast.LENGTH_LONG).show()
+                                } catch (error: Exception) {
+                                    Toast.makeText(context, error.message ?: "Export failed", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    busy = false
+                                }
                             }
                         }) { Text(if (isArabic) "تصدير" else "Export") }
                     }
