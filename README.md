@@ -34,14 +34,22 @@ Add these GitHub repository **Actions secrets**:
 
 Run the workflow again. It will additionally create and verify `CELIA-SIGNED-RELEASE-APK`. Keep the keystore and passwords private. Losing the keystore can prevent publishing compatible updates.
 
-## Configure CELIA AI background removal
-The app does not call an AI provider directly. Deploy a private backend/proxy that:
-- accepts `POST multipart/form-data` at an HTTPS URL;
-- accepts the uploaded image in the `image` field;
-- calls your chosen image-background-removal provider using a server-side secret;
-- responds with the resulting PNG or JPEG image bytes.
+## CELIA AI background-removal backend
 
-Add the full HTTPS endpoint as GitHub Actions secret `CELIA_AI_REMOVE_BG_URL`, then run the workflow again. The URL is compiled into the app; the provider API key is not. Add authentication, quotas, abuse protection, and privacy/retention controls to the backend before public use. Without this endpoint the AI button explains that setup is required; offline editing continues to work.
+A Cloudflare Worker is included in `ai-worker/`. It accepts an image upload, calls Bria RMBG 3.0 through Cloudflare Workers AI, downloads the temporary PNG result, and returns the image bytes directly to the Android app. It does not store uploaded images. It enforces JPG/PNG/WEBP input, a 12 MB upload limit, HTTPS output, and a basic per-IP rate limit of 6 requests per minute.
+
+### Deploy from Cloudflare
+1. In Cloudflare, open **Workers & Pages** and create a Worker connected to this GitHub repository.
+2. Set the repository root/build directory to `ai-worker`, and the deploy command to `npm install && npx wrangler deploy`.
+3. Keep the `wrangler.jsonc` configuration in that directory. It declares the Workers AI binding and rate-limit binding.
+4. Deploy. Open the Worker URL with `/health`; it should return `{"service":"CELIA AI","status":"ok"}`.
+5. Copy the Worker HTTPS URL (without `/health`) and add it as the GitHub Actions repository secret `CELIA_AI_REMOVE_BG_URL`.
+6. Run **Actions → Build CELIA PHOTO EDITOR PRO → Run workflow**. Install the new `CELIA-SIGNED-RELEASE-APK` so the app contains the endpoint.
+
+### Cost and privacy
+Bria RMBG 3.0 is listed at **US$0.018 per processed image** (about $1.80 per 100 images), separate from any applicable Cloudflare plan charges. The model returns a transparent PNG and is designed for fine details such as hair, fur, glass, and smoke. Images are sent to the AI provider for processing; the Worker itself does not persist them. Do not publish the endpoint broadly without reviewing account billing and abuse limits.
+
+Provider documentation: https://developers.cloudflare.com/ai/models/bria/rmbg-3.0/
 
 ## Validation status
 The repository includes a JSON project round-trip unit test. The GitHub workflow is the intended Android SDK build environment. This source archive itself is **not** proof of a successful Android build or device test. A successful Actions run and installation test on a real phone are still required. No signed APK is included in this archive.
