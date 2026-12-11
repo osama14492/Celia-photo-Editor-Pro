@@ -7,6 +7,8 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.content.Context
+import java.io.File
 
 object LayerRenderer {
     fun colorMatrix(brightness: Float, contrast: Float, saturation: Float, filter: String = "NONE"): FloatArray {
@@ -54,7 +56,7 @@ object LayerRenderer {
         return saturationMatrix.array
     }
 
-    fun render(project: EditorProject, source: Bitmap): Bitmap {
+    fun render(context: Context, project: EditorProject, source: Bitmap): Bitmap {
         val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         val adjustmentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -62,20 +64,32 @@ object LayerRenderer {
         }
         canvas.drawBitmap(source, 0f, 0f, adjustmentPaint)
         project.layers.filter { it.visible }.forEach { layer ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                textSize = (result.width.coerceAtMost(result.height) * .075f * layer.scale).coerceAtLeast(18f)
-                setShadowLayer(5f, 2f, 2f, Color.BLACK)
-            }
             val x = layer.x * result.width
             val y = layer.y * result.height
             canvas.save()
             canvas.rotate(layer.rotation, x, y)
-            val metrics = paint.fontMetrics
-            val centeredBaseline = y - (metrics.ascent + metrics.descent) / 2f
-            canvas.drawText(layer.content, x, centeredBaseline, paint)
+            if (layer.kind == LayerKind.IMAGE) {
+                val imageFile = File(File(context.filesDir, "celia_projects"), layer.content)
+                val overlay = if (imageFile.isFile) BitmapFactory.decodeFile(imageFile.absolutePath) else null
+                if (overlay != null) {
+                    val targetWidth = (result.width * .36f * layer.scale).toInt().coerceAtLeast(1)
+                    val targetHeight = (targetWidth * overlay.height.toFloat() / overlay.width).toInt().coerceAtLeast(1)
+                    val dest = android.graphics.RectF(x - targetWidth / 2f, y - targetHeight / 2f, x + targetWidth / 2f, y + targetHeight / 2f)
+                    canvas.drawBitmap(overlay, null, dest, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    overlay.recycle()
+                }
+            } else {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                    textSize = (result.width.coerceAtMost(result.height) * .075f * layer.scale).coerceAtLeast(18f)
+                    setShadowLayer(5f, 2f, 2f, Color.BLACK)
+                }
+                val metrics = paint.fontMetrics
+                val centeredBaseline = y - (metrics.ascent + metrics.descent) / 2f
+                canvas.drawText(layer.content, x, centeredBaseline, paint)
+            }
             canvas.restore()
         }
         return result
