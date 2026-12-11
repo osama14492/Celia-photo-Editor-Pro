@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -171,9 +172,16 @@ private fun CeliaEditor() {
     MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = appBackground, surface = appSurface)) {
         Column(Modifier.fillMaxSize().background(appBackground).windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("PHOTO EDITOR PRO  •  V1.9", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.celia_logo),
+                        contentDescription = "Celia Photo Editor Pro logo",
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                    Column {
+                        Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                        Text("PHOTO EDITOR PRO  •  V1.9", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showThemeSettings = true }) { Text(if (isArabic) "الثيم" else "Theme", color = accent) }
