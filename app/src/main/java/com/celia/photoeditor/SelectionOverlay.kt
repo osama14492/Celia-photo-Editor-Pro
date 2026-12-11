@@ -24,12 +24,13 @@ fun SelectionOverlay(
     imageWidth: Int,
     imageHeight: Int,
     enabled: Boolean,
-    onMaskReady: (Bitmap?) -> Unit
+    onMaskReady: (Bitmap?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val points = remember(imageWidth, imageHeight) { mutableStateListOf<Offset>() }
 
     Canvas(
-        Modifier.fillMaxSize().pointerInput(enabled, imageWidth, imageHeight) {
+        modifier.fillMaxSize().pointerInput(enabled, imageWidth, imageHeight) {
             if (!enabled) return@pointerInput
             fun toImagePoint(point: Offset): Offset {
                 val scale = min(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
