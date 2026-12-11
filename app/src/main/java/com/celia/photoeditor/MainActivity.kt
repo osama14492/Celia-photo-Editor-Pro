@@ -107,6 +107,14 @@ private fun CeliaEditor() {
             savedProjects = withContext(Dispatchers.IO) { ProjectStore.list(context) }
         }
     }
+    LaunchedEffect(project?.id) {
+        pendingAiEdit = null
+        undoSource = null
+        undoProject = null
+        selectionMask = null
+        selectionMode = false
+        selectionReset++
+    }
     val p = project
     val base = source
     val accent = Color(0xFF20C7C1)
@@ -416,8 +424,13 @@ private fun CeliaEditor() {
                         }
                         if (undoSource != null && undoProject != null) {
                             OutlinedButton(enabled = !busy, onClick = {
-                                source = undoSource
-                                project = undoProject
+                                val previousImage = undoSource
+                                val previousProject = undoProject
+                                val currentProject = project
+                                if (previousImage != null && previousProject != null && currentProject != null) {
+                                    source = previousImage
+                                    project = currentProject.copy(imageFile = previousProject.imageFile, updatedAt = System.currentTimeMillis())
+                                }
                                 undoSource = null
                                 undoProject = null
                                 Toast.makeText(context, if (isArabic) "تم التراجع عن آخر تعديل" else "Last AI edit undone", Toast.LENGTH_SHORT).show()
