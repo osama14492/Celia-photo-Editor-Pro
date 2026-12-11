@@ -89,11 +89,15 @@ private fun CeliaEditor() {
             }
         }
     }
+    LaunchedEffect(Unit) {
+        savedProjects = withContext(Dispatchers.IO) { ProjectStore.list(context) }
+    }
     LaunchedEffect(project) {
         val current = project
         if (current != null) {
             delay(700)
             withContext(Dispatchers.IO) { ProjectStore.save(context, current) }
+            savedProjects = withContext(Dispatchers.IO) { ProjectStore.list(context) }
         }
     }
     val p = project
@@ -158,7 +162,109 @@ private fun CeliaEditor() {
                                 color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Text(if (isArabic) "ابدأ باختيار صورة من هاتفك" else "Choose a photo to start", color = Color.LightGray, textAlign = TextAlign.Center)
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                if (isArabic) "مساحة إبداعك تبدأ من هنا" else "Your creative space starts here",
+                                color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Start
+                            )
+                            Text(
+                                if (isArabic) "حرّر صورك، أضف لمستك، واحفظ أعمالك بجودة عالية." else "Edit photos, add your personal touch and export in high quality.",
+                                color = Color(0xFF9EADB5), fontSize = 13.sp
+                            )
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                },
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF15383A))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("✦  CELIA STUDIO", color = Color(0xFF65E2D8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                    Text(if (isArabic) "ابدأ تصميمًا جديدًا" else "Start a new design", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (isArabic) "اختر صورة من جهازك وابدأ التعديل فورًا — بدون إنترنت." else "Choose a photo and start editing instantly — no internet required.", color = Color(0xFFD3E7E5), fontSize = 12.sp)
+                                    Button(
+                                        onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF20C7C1), contentColor = Color(0xFF061315))
+                                    ) { Text(if (isArabic) "＋  اختيار صورة" else "＋  Choose photo", fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                            Text(if (isArabic) "أدواتك الأساسية" else "Your creative tools", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf(
+                                    (if (isArabic) "الفلاتر" else "Filters") to "◉",
+                                    (if (isArabic) "النصوص" else "Text") to "T"
+                                ).forEach { item ->
+                                    Card(
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF19252B))
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(item.second, color = Color(0xFF20C7C1), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                            Text(item.first, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf(
+                                    (if (isArabic) "قص وتدوير" else "Crop & rotate") to "▧",
+                                    (if (isArabic) "إزالة الخلفية AI" else "AI background") to "✧"
+                                ).forEach { item ->
+                                    Card(
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF19252B))
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(item.second, color = Color(0xFFD9B86C), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                            Text(item.first, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (isArabic) "مشاريعك الأخيرة" else "Recent projects", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { showProjects = true }) { Text(if (isArabic) "عرض الكل" else "View all", color = Color(0xFF20C7C1)) }
+                            }
+                            if (savedProjects.isEmpty()) {
+                                Text(
+                                    if (isArabic) "لسه مفيش مشاريع محفوظة. أول تصميم ليك هيظهر هنا." else "No saved projects yet. Your first design will appear here.",
+                                    color = Color(0xFF82929A), fontSize = 12.sp
+                                )
+                            } else {
+                                savedProjects.take(3).forEach { saved ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            busy = true
+                                            scope.launch {
+                                                val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, saved.imageFile) }
+                                                project = saved
+                                                source = bmp
+                                                selected = null
+                                                busy = false
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF19252B))
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("▧", color = Color(0xFF20C7C1), fontSize = 25.sp)
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(saved.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text("${saved.layers.size} ${if (isArabic) "طبقات" else "layers"}", color = Color(0xFF91A2AA), fontSize = 11.sp)
+                                            }
+                                            Text("›", color = Color(0xFFD9B86C), fontSize = 24.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (busy) CircularProgressIndicator(color = accent)
                 }
