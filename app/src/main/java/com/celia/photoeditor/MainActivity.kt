@@ -87,12 +87,18 @@ private fun CeliaEditor() {
             busy = true
             val id = java.util.UUID.randomUUID().toString()
             scope.launch {
-                val fileName = withContext(Dispatchers.IO) { ProjectStore.importImage(context, uri, id) }
-                val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, fileName) }
-                project = EditorProject(id = id, name = "Celia Project", imageFile = fileName)
-                source = bmp
-                selected = null
-                busy = false
+                try {
+                    val fileName = withContext(Dispatchers.IO) { ProjectStore.importImage(context, uri, id) }
+                    val bmp = withContext(Dispatchers.IO) { ProjectStore.loadBitmap(context, fileName) }
+                        ?: error("تعذر قراءة الصورة المختارة.")
+                    project = EditorProject(id = id, name = "Celia Project", imageFile = fileName)
+                    source = bmp
+                    selected = null
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: "Could not open image", Toast.LENGTH_LONG).show()
+                } finally {
+                    busy = false
+                }
             }
         }
     }
