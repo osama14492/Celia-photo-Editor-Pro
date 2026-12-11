@@ -1,6 +1,6 @@
-# CELIA PHOTO EDITOR PRO — V1.6.0
+# CELIA PHOTO EDITOR PRO — V1.8.0
 
-Android photo editor built with Kotlin + Jetpack Compose. Core editor and project storage are local/offline. `versionCode=16`, `versionName=1.6.0`, `minSdk=26`, `targetSdk=35`.
+Android photo editor built with Kotlin + Jetpack Compose. Core editor and project storage are local/offline. `versionCode=18`, `versionName=1.8.0`, `minSdk=26`, `targetSdk=35`.
 
 ## Included
 - Redesigned CELIA Studio home dashboard with a clear new-project action, quick-tool overview, and recent saved projects.
@@ -9,7 +9,9 @@ Android photo editor built with Kotlin + Jetpack Compose. Core editor and projec
 - Save/reopen/delete projects in app-private storage.
 - Flatten layers and export to `Pictures/CeliaPhotoEditorPro` on Android 10+.
 - Arabic/English interface.
-- CELIA AI background-removal client bridge. It is intentionally inactive until a secure HTTPS backend URL is configured. Provider API keys must remain on the server and must never be placed in the APK.
+- Brush-based multi-stroke selection masks for targeting precise image regions.
+- Prompt-based generative replacement / inpainting through the secure CELIA Worker endpoint, powered by FLUX.1 Fill Pro. The user paints the area, describes the replacement, previews the returned image in the editor, and can continue editing.
+- Legacy background-removal endpoint remains in the Worker for compatibility, but it is not the primary editing workflow. Provider API keys must remain on the server and must never be placed in the APK.
 - GitHub Actions workflow: unit tests, debug APK build, APK alignment check, and optional signed release build.
 
 ## Build debug APK with GitHub Actions
@@ -34,9 +36,9 @@ Add these GitHub repository **Actions secrets**:
 
 Run the workflow again. It will additionally create and verify `CELIA-SIGNED-RELEASE-APK`. Keep the keystore and passwords private. Losing the keystore can prevent publishing compatible updates.
 
-## CELIA AI background-removal backend
+## CELIA AI generative editing backend
 
-A Cloudflare Worker is included in `ai-worker/`. It accepts an image upload, calls Bria RMBG 3.0 through Cloudflare Workers AI, downloads the temporary PNG result, and returns the image bytes directly to the Android app. It does not store uploaded images. It enforces JPG/PNG/WEBP input, a 12 MB upload limit, HTTPS output, and a basic per-IP rate limit of 6 requests per minute.
+A Cloudflare Worker is included in `ai-worker/`. It accepts an image plus a black/white selection mask and a text prompt at `/edit-image`, calls Black Forest Labs FLUX.1 Fill Pro through Cloudflare Workers AI, downloads the generated image, and returns image bytes directly to the Android app. The legacy `/remove-background` route remains available. It does not store uploaded images. It enforces JPG/PNG/WEBP input, a 12 MB upload limit, HTTPS output, and a basic per-IP rate limit of 6 requests per minute.
 
 ### Deploy from Cloudflare
 1. In Cloudflare, open **Workers & Pages** and create a Worker connected to this GitHub repository.
