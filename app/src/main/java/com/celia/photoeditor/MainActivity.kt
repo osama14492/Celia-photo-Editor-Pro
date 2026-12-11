@@ -218,7 +218,7 @@ private fun CeliaEditor() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 listOf(
                                     (if (isArabic) "قص وتدوير" else "Crop & rotate") to "▧",
-                                    (if (isArabic) "إزالة الخلفية AI" else "AI background") to "✧"
+                                    (if (isArabic) "استبدال العناصر AI" else "AI Replace") to "✧"
                                 ).forEach { item ->
                                     Card(
                                         modifier = Modifier.weight(1f),
