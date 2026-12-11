@@ -85,7 +85,10 @@ object ProjectStore {
             }
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
         }
-        return if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        if (matrix.isIdentity) return decoded
+        val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        if (oriented !== decoded) decoded.recycle()
+        return oriented
     }
 
     fun export(context: Context, project: EditorProject, bitmap: Bitmap): String {
