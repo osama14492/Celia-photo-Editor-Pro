@@ -9,8 +9,31 @@ import android.graphics.Paint
 import android.graphics.Typeface
 
 object LayerRenderer {
-    fun colorMatrix(brightness: Float, contrast: Float, saturation: Float): FloatArray {
-        val saturationMatrix = ColorMatrix().apply { setSaturation(saturation.coerceIn(0f, 2f)) }
+    fun colorMatrix(brightness: Float, contrast: Float, saturation: Float, filter: String = "NONE"): FloatArray {
+        val presetSaturation = when (filter) {
+            "MONO" -> 0f
+            "VIVID" -> (saturation * 1.3f).coerceIn(0f, 2f)
+            "VINTAGE" -> (saturation * .78f).coerceIn(0f, 2f)
+            "WARM", "COOL" -> (saturation * 1.08f).coerceIn(0f, 2f)
+            else -> saturation.coerceIn(0f, 2f)
+        }
+        val saturationMatrix = ColorMatrix().apply { setSaturation(presetSaturation) }
+        val tintMatrix = when (filter) {
+            "WARM" -> ColorMatrix(floatArrayOf(
+                1.08f, 0f, 0f, 0f, 5f, 0f, 1.02f, 0f, 0f, 1f,
+                0f, 0f, .90f, 0f, -3f, 0f, 0f, 0f, 1f, 0f
+            ))
+            "COOL" -> ColorMatrix(floatArrayOf(
+                .92f, 0f, 0f, 0f, -2f, 0f, 1.02f, 0f, 0f, 1f,
+                0f, 0f, 1.10f, 0f, 5f, 0f, 0f, 0f, 1f, 0f
+            ))
+            "VINTAGE" -> ColorMatrix(floatArrayOf(
+                .90f, .05f, .02f, 0f, 10f, .03f, .86f, .04f, 0f, 5f,
+                .02f, .04f, .72f, 0f, -2f, 0f, 0f, 0f, 1f, 0f
+            ))
+            else -> ColorMatrix()
+        }
+        saturationMatrix.postConcat(tintMatrix)
         val contrastValue = contrast.coerceIn(.5f, 2f)
         val offset = 128f * (1f - contrastValue)
         val contrastMatrix = ColorMatrix(floatArrayOf(
@@ -35,7 +58,7 @@ object LayerRenderer {
         val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         val adjustmentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            colorFilter = ColorMatrixColorFilter(ColorMatrix(colorMatrix(project.brightness, project.contrast, project.saturation)))
+            colorFilter = ColorMatrixColorFilter(ColorMatrix(colorMatrix(project.brightness, project.contrast, project.saturation, project.filter)))
         }
         canvas.drawBitmap(source, 0f, 0f, adjustmentPaint)
         project.layers.filter { it.visible }.forEach { layer ->
