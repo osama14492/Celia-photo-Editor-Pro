@@ -3,6 +3,7 @@
 Android photo editor built with Kotlin + Jetpack Compose. Core editor and project storage are local/offline. `versionCode=16`, `versionName=1.6.0`, `minSdk=26`, `targetSdk=35`.
 
 ## Included
+- Redesigned CELIA Studio home dashboard with a clear new-project action, quick-tool overview, and recent saved projects.
 - Android Photo Picker import.
 - Independent text and sticker layers: selection, visibility, resize, position, rotation, reorder, delete.
 - Save/reopen/delete projects in app-private storage.
