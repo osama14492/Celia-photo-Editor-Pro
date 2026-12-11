@@ -49,12 +49,12 @@ A Cloudflare Worker is included in `ai-worker/`. It accepts an image plus a blac
 6. Run **Actions → Build CELIA PHOTO EDITOR PRO → Run workflow**. Install the new `CELIA-SIGNED-RELEASE-APK` so the app contains the endpoint.
 
 ### Cost and privacy
-Bria RMBG 3.0 is listed at **US$0.018 per processed image** (about $1.80 per 100 images), separate from any applicable Cloudflare plan charges. The model returns a transparent PNG and is designed for fine details such as hair, fur, glass, and smoke. Images are sent to the AI provider for processing; the Worker itself does not persist them. Do not publish the endpoint broadly without reviewing account billing and abuse limits.
+The primary generative replacement model, FLUX.1 Fill [pro], is listed by Cloudflare at **US$0.05 per image** (about $5 per 100 images), separate from any applicable Cloudflare plan charges. The legacy Bria background-removal route remains available for compatibility but is not the main editing workflow. Images are sent to the AI provider for processing; the Worker itself does not persist them. Do not publish the endpoint broadly without reviewing account billing and abuse limits.
 
-Provider documentation: https://developers.cloudflare.com/ai/models/bria/rmbg-3.0/
+Provider documentation: https://developers.cloudflare.com/ai/models/black-forest-labs/flux-fill-pro/
 
 ## Validation status
-The repository includes a JSON project round-trip unit test. The GitHub workflow is the intended Android SDK build environment. This source archive itself is **not** proof of a successful Android build or device test. A successful Actions run and installation test on a real phone are still required. No signed APK is included in this archive.
+The repository includes a JSON project round-trip unit test. GitHub Actions runs the Android unit tests, builds and verifies debug and signed release APKs, and validates the Cloudflare Worker bundle. A successful CI run verifies compilation and APK signing, but a real-phone test and a live Worker inference test are still required before public release.
 
 ## Offline and data notes
 Project JSON and source images are stored in app-private storage. Uninstalling the app removes that data; export/backup projects before uninstalling. AI requests require internet; all local editing/project functions are designed to work offline.
