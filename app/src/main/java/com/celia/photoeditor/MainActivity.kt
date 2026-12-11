@@ -173,7 +173,7 @@ private fun CeliaEditor() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("CELIA", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Text("PHOTO EDITOR PRO  •  V1.8", color = Color(0xFFD9B86C), fontSize = 10.sp)
+                    Text("PHOTO EDITOR PRO  •  V1.9", color = Color(0xFFD9B86C), fontSize = 10.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showThemeSettings = true }) { Text(if (isArabic) "الثيم" else "Theme", color = accent) }
