@@ -40,6 +40,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
+private fun cropToAspectRatio(source: Bitmap, ratio: Float): Bitmap {
+    val sourceRatio = source.width.toFloat() / source.height.toFloat()
+    val cropWidth: Int
+    val cropHeight: Int
+    if (sourceRatio > ratio) {
+        cropHeight = source.height
+        cropWidth = (cropHeight * ratio).toInt().coerceAtLeast(1)
+    } else {
+        cropWidth = source.width
+        cropHeight = (cropWidth / ratio).toInt().coerceAtLeast(1)
+    }
+    val left = ((source.width - cropWidth) / 2).coerceAtLeast(0)
+    val top = ((source.height - cropHeight) / 2).coerceAtLeast(0)
+    return Bitmap.createBitmap(source, left, top, cropWidth, cropHeight)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -181,6 +197,39 @@ private fun CeliaEditor() {
                                 } finally { busy = false }
                             }
                         }) { Text(if (isArabic) "↺ تدوير" else "↺ Rotate") }
+                    }
+                    Text(if (isArabic) "قص الصورة — نسب جاهزة" else "Crop — aspect presets", color = Color(0xFFD9B86C), fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1f to "1:1", 0.8f to "4:5", (16f / 9f) to "16:9").forEach { (ratio, label) ->
+                            OutlinedButton(enabled = !busy && base != null, onClick = {
+                                val current = base ?: return@OutlinedButton
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val cropped = withContext(Dispatchers.Default) { cropToAspectRatio(current, ratio) }
+                                        val newFile = withContext(Dispatchers.IO) {
+                                            ProjectStore.storeBitmap(context, cropped, "${p.id}-crop-${System.currentTimeMillis()}.png")
+                                        }
+                                        val sourceRatio = current.width.toFloat() / current.height.toFloat()
+                                        val cropWidth = cropped.width.toFloat()
+                                        val cropHeight = cropped.height.toFloat()
+                                        val left = (current.width - cropped.width) / 2f
+                                        val top = (current.height - cropped.height) / 2f
+                                        val moved = p.layers.map { layer ->
+                                            layer.copy(
+                                                x = ((layer.x * current.width - left) / cropWidth).coerceIn(0f, 1f),
+                                                y = ((layer.y * current.height - top) / cropHeight).coerceIn(0f, 1f)
+                                            )
+                                        }
+                                        project = p.copy(imageFile = newFile, layers = moved, updatedAt = System.currentTimeMillis())
+                                        source = cropped
+                                        Toast.makeText(context, if (isArabic) "تم قص الصورة بنسبة $label" else "Cropped to $label", Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, e.message ?: "Crop failed", Toast.LENGTH_LONG).show()
+                                    } finally { busy = false }
+                                }
+                            }) { Text(label) }
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
