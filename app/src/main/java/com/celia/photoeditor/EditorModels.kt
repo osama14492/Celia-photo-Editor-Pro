@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-enum class LayerKind { TEXT, STICKER }
+enum class LayerKind { TEXT, STICKER, IMAGE }
 
 data class EditorLayer(
     val id: String = UUID.randomUUID().toString(),
