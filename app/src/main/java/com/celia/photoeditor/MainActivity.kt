@@ -151,7 +151,7 @@ private fun CeliaEditor() {
                 }
                 TextButton(onClick = { showProjects = false }) { Text(if (isArabic) "رجوع للمحرر" else "Back to editor") }
             } else {
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().then(if (p != null) Modifier.height(250.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF11181D)), contentAlignment = Alignment.Center) {
                     if (base != null && p != null) {
                         Image(base.asImageBitmap(), null, Modifier.fillMaxWidth().padding(8.dp), colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(LayerRenderer.colorMatrix(p.brightness, p.contrast, p.saturation, p.filter))))
                         p.layers.filter { it.visible }.forEach { layer ->
@@ -269,6 +269,7 @@ private fun CeliaEditor() {
                     if (busy) CircularProgressIndicator(color = accent)
                 }
                 if (p != null) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
@@ -497,6 +498,7 @@ private fun CeliaEditor() {
                                 if (idx > 0) { val list = p.layers.toMutableList(); val item = list.removeAt(idx); list.add(idx - 1, item); project = p.copy(layers = list) }
                             }) { Text(if (isArabic) "للأمام ↑" else "Forward ↑") }
                         }
+                    }
                     }
                 }
             }
