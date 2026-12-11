@@ -96,3 +96,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validate Cloudflare Worker bundle
         run: npx wrangler deploy --dry-run --outdir=../worker-dry-run
+      - name: Verify deployed CELIA AI Worker
+        env:
+          CELIA_AI_REMOVE_BG_URL: ${{ secrets.CELIA_AI_REMOVE_BG_URL }}
+        run: |
+          test -n "$CELIA_AI_REMOVE_BG_URL"
+          HEALTH=$(curl --fail --silent --show-error --max-time 20 "${CELIA_AI_REMOVE_BG_URL%/}/health")
+          echo "$HEALTH"
+          echo "$HEALTH" | grep -q '"service":"CELIA AI"'
+          echo "$HEALTH" | grep -q '"masked-image-editing"'
