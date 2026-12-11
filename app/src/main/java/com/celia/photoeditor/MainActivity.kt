@@ -183,6 +183,49 @@ private fun CeliaEditor() {
                         }) { Text(if (isArabic) "↺ تدوير" else "↺ Rotate") }
                     }
                     Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            val current = base ?: return@OutlinedButton
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val flipped = withContext(Dispatchers.Default) {
+                                        val matrix = Matrix().apply { setScale(-1f, 1f, current.width / 2f, current.height / 2f) }
+                                        Bitmap.createBitmap(current, 0, 0, current.width, current.height, matrix, true)
+                                    }
+                                    val newFile = withContext(Dispatchers.IO) {
+                                        ProjectStore.storeBitmap(context, flipped, "${p.id}-flip-h-${System.currentTimeMillis()}.png")
+                                    }
+                                    val moved = p.layers.map { it.copy(x = 1f - it.x, rotation = -it.rotation) }
+                                    project = p.copy(imageFile = newFile, layers = moved, updatedAt = System.currentTimeMillis())
+                                    source = flipped
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Flip failed", Toast.LENGTH_LONG).show()
+                                } finally { busy = false }
+                            }
+                        }) { Text(if (isArabic) "↔ قلب أفقي" else "↔ Flip H") }
+                        OutlinedButton(enabled = !busy && base != null, onClick = {
+                            val current = base ?: return@OutlinedButton
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val flipped = withContext(Dispatchers.Default) {
+                                        val matrix = Matrix().apply { setScale(1f, -1f, current.width / 2f, current.height / 2f) }
+                                        Bitmap.createBitmap(current, 0, 0, current.width, current.height, matrix, true)
+                                    }
+                                    val newFile = withContext(Dispatchers.IO) {
+                                        ProjectStore.storeBitmap(context, flipped, "${p.id}-flip-v-${System.currentTimeMillis()}.png")
+                                    }
+                                    val moved = p.layers.map { it.copy(y = 1f - it.y, rotation = -it.rotation) }
+                                    project = p.copy(imageFile = newFile, layers = moved, updatedAt = System.currentTimeMillis())
+                                    source = flipped
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Flip failed", Toast.LENGTH_LONG).show()
+                                } finally { busy = false }
+                            }
+                        }) { Text(if (isArabic) "↕ قلب رأسي" else "↕ Flip V") }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy && base != null, onClick = {
                             if (!CeliaAiService.isConfigured()) {
