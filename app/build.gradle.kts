@@ -13,8 +13,8 @@ android {
         applicationId = "com.celia.photoeditor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.7.0"
         buildConfigField("String", "CELIA_AI_REMOVE_BG_URL", "\"${celiaAiUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
     buildFeatures {
